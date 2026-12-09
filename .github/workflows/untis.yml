@@ -1,0 +1,46 @@
+name: Untis Ausfall-Check
+
+on:
+  schedule:
+    # alle 5 Minuten (GitHubs Minimum), Mo-Fr, 05:00-14:55 UTC = ca. 6-16 Uhr deutscher Zeit
+    - cron: "*/5 5-14 * * 1-5"
+  workflow_dispatch: {}
+
+concurrency:
+  group: untis
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install requests
+
+      # Merkt sich zwischen den Läufen, was schon gemeldet wurde
+      - uses: actions/cache@v4
+        with:
+          path: state
+          key: untis-state-${{ github.run_id }}
+          restore-keys: untis-state-
+
+      - name: Untis prüfen
+        env:
+          UNTIS_SERVER: ${{ secrets.UNTIS_SERVER }}
+          UNTIS_SCHOOL: ${{ secrets.UNTIS_SCHOOL }}
+          UNTIS_USER: ${{ secrets.UNTIS_USER }}
+          UNTIS_PASSWORD: ${{ secrets.UNTIS_PASSWORD }}
+          CALLMEBOT_PHONE: ${{ secrets.CALLMEBOT_PHONE }}
+          CALLMEBOT_APIKEY: ${{ secrets.CALLMEBOT_APIKEY }}
+          # "1" = auch Vertretungen/Raumänderungen melden
+          NOTIFY_SUBSTITUTIONS: "0"
+        run: python untis_notifier.py
